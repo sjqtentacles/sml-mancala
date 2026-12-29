@@ -43,7 +43,8 @@ sig
   val winner      : state -> int option (* SOME South/North or NONE *)
 
   (* bestMove d: the current player's best move by a d-ply search on store
-     difference (the lowest pit on a tie); NONE once the game is over *)
+     difference, after the final sweep where the game ends within the search
+     (the lowest pit on a tie); NONE once the game is over *)
   val bestMove    : int -> state -> int option
   val toString    : state -> string
 end

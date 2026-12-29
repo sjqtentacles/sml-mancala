@@ -62,7 +62,9 @@ struct
       val () = checkInt "North's best reply at depth 2" (9, best 2 (play s4 [0]))
       (* oracle: South maximises and North minimises the store difference *)
       fun minimax d s =
-        if d = 0 orelse Mancala.terminal s
+        if Mancala.terminal s
+        then let val (a, b) = Mancala.finalScore s in (a - b, ~1) end
+        else if d = 0
         then (Mancala.storeOf s Mancala.South - Mancala.storeOf s Mancala.North, ~1)
         else
           let
@@ -78,6 +80,13 @@ struct
           (List.all (fn ms => let val s = play s4 ms
                               in best d s = #2 (minimax d s) end) positions))
         [1, 2, 3, 4, 5]
+
+      val () = section "bestMove counts the final sweep"
+      val s1p = Mancala.startPos 1
+      (* searched to the end: 2 would lose by 6, 3 loses by only 4 *)
+      val () = checkInt "South, late game" (3, best 30 (play s1p [0,7,4,12,11,5,10]))
+      (* 11 would leave South 8 ahead, 12 leaves it 6 ahead *)
+      val () = checkInt "North, late game" (12, best 30 (play s1p [0,7,5,4,8,3,10,2]))
 
       val () = section "illegal moves"
       fun illegal s pit =

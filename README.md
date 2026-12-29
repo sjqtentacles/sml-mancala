@@ -47,7 +47,7 @@ make test && make test-poly && make example
 
 ## Tests
 
-**35 deterministic checks**: start position, sowing pit-2 (extra turn), total stone conservation after full game (=48), bestMove (including agreement with a plain minimax at depths 1-5), illegal moves, finished games, toString.
+**37 deterministic checks**: start position, sowing pit-2 (extra turn), total stone conservation after full game (=48), bestMove (including agreement with a plain minimax at depths 1-5, and late games searched to the end), illegal moves, finished games, toString.
 
 ## License
 

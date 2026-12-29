@@ -144,9 +144,11 @@ struct
      score and the window are negated only when the turn really passes (the
      generic engine in sml-gametree negates at every ply). *)
   local
+    (* a finished game counts with its final sweep *)
     fun eval (st : state) =
-      let val d = get st S_STORE - get st N_STORE
-      in  if toMove st = South then d else ~d end
+      let val (s, n) = if terminal st then finalScore st
+                       else (get st S_STORE, get st N_STORE)
+      in  if toMove st = South then s - n else n - s end
 
     fun search depth alpha beta st =
       if depth <= 0 orelse terminal st then (eval st, NONE)
