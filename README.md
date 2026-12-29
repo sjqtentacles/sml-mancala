@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/sjqtentacles/sml-mancala/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-mancala/actions/workflows/ci.yml)
 
-Pure Standard ML **Kalah (Mancala)**: sowing, captures, extra turns when last stone lands in store, terminal sweep, and adversarial search via the vendored `sml-gametree` engine.
+Pure Standard ML **Kalah (Mancala)**: sowing, captures, extra turns when last stone lands in store, terminal sweep, and adversarial alpha-beta search that follows extra turns.
 
 ## Running `make example` prints:
 
@@ -21,15 +21,16 @@ N-store: 0
 S-store: 1
 To move: South
 
-Best move for South (depth 4): pit 2
+Best move for South (depth 4): pit 5
 ```
 
 ## API
 
 ```sml
-val startPos  : int -> state        (* n stones per pit *)
-val legalMoves  : state -> int list
-val makeMove    : state -> int -> state
+exception IllegalMove of int
+val startPos  : int -> state        (* n stones per pit; Domain if n < 0 *)
+val legalMoves  : state -> int list (* [] once the game is over *)
+val makeMove    : state -> int -> state  (* IllegalMove unless in legalMoves *)
 val terminal    : state -> bool
 val finalScore  : state -> int * int  (* (South, North) stores after sweep *)
 val winner      : state -> int option
@@ -46,7 +47,7 @@ make test && make test-poly && make example
 
 ## Tests
 
-**16 deterministic checks**: start position, sowing pit-2 (extra turn), total stone conservation after full game (=48), bestMove, toString.
+**35 deterministic checks**: start position, sowing pit-2 (extra turn), total stone conservation after full game (=48), bestMove (including agreement with a plain minimax at depths 1-5), illegal moves, finished games, toString.
 
 ## License
 

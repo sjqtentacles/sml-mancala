@@ -26,17 +26,24 @@ sig
 
   type state
 
-  val startPos  : int -> state       (* startPos n: n stones per pit *)
+  (* Raised by makeMove on a pit that is not in legalMoves; carries the pit. *)
+  exception IllegalMove of int
+
+  (* startPos n: n stones per pit; raises Domain if n < 0 *)
+  val startPos  : int -> state
   val get       : state -> int -> int  (* board index 0..13 *)
   val storeOf   : state -> int -> int  (* store of S=6, N=13 *)
   val toMove    : state -> int
 
-  val legalMoves  : state -> int list   (* pit indices on current player's side *)
+  (* pit indices on current player's side; [] once the game is over *)
+  val legalMoves  : state -> int list
   val makeMove    : state -> int -> state
   val terminal    : state -> bool
   val finalScore  : state -> int * int  (* (South store, North store) after sweep *)
   val winner      : state -> int option (* SOME South/North or NONE *)
 
+  (* bestMove d: the current player's best move by a d-ply search on store
+     difference (the lowest pit on a tie); NONE once the game is over *)
   val bestMove    : int -> state -> int option
   val toString    : state -> string
 end
