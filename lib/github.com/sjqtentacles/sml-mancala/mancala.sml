@@ -11,12 +11,15 @@ struct
   val N_STORE = 13
   val BOARD_SIZE = 14
 
+  exception IllegalMove of int
+
   type state =
     { board  : int array
     , turn   : int    (* South=0 or North=1 *)
     }
 
   fun startPos n =
+    if n < 0 then raise Domain else
     let val b = Array.array (BOARD_SIZE, 0)
         val () = List.app (fn i => Array.update (b, i, n))
                           (List.filter (fn i => i <> S_STORE andalso i <> N_STORE)
@@ -27,13 +30,6 @@ struct
   fun storeOf (st : state) p = if p = South then get st S_STORE else get st N_STORE
   fun toMove (st : state) = #turn st
 
-  fun legalMoves (st : state) =
-    let val p = #turn st
-        val (lo, hi) = if p = South then (0, 5) else (7, 12)
-    in  List.filter (fn i => Array.sub (#board st, i) > 0)
-                    (List.tabulate (hi - lo + 1, fn i => i + lo))
-    end
-
   fun terminal (st : state) =
     let
       fun allEmpty lo hi =
@@ -42,6 +38,15 @@ struct
     in
       allEmpty 0 5 orelse allEmpty 7 12
     end
+
+  fun legalMoves (st : state) =
+    if terminal st then []
+    else
+      let val p = #turn st
+          val (lo, hi) = if p = South then (0, 5) else (7, 12)
+      in  List.filter (fn i => Array.sub (#board st, i) > 0)
+                      (List.tabulate (hi - lo + 1, fn i => i + lo))
+      end
 
   fun finalScore (st : state) =
     let
@@ -79,6 +84,8 @@ struct
 
   fun makeMove (st : state) pit =
     let
+      val () = if List.exists (fn i => i = pit) (legalMoves st) then ()
+               else raise IllegalMove pit
       val p = #turn st
       val b = Array.tabulate (BOARD_SIZE, fn i => Array.sub (#board st, i))
       val stones = Array.sub (b, pit)
@@ -132,31 +139,45 @@ struct
       "S-store: " ^ Int.toString (storeOf st South) ^ "\n"
     end
 
+  (* Alpha-beta search. Scores are store differences from the point of view of
+     the player to move. An extra turn leaves the same player to move, so the
+     score and the window are negated only when the turn really passes (the
+     generic engine in sml-gametree negates at every ply). *)
   local
-    structure MG : GAME =
-    struct
-      type state = { board : int array, turn : int }
-      type move  = int
-      fun hash (st : state) =
-        let val h = ref (#turn st)
-        in  Array.appi (fn (i,v) => h := !h * 31 + v + i) (#board st) ; !h
-        end
-      fun moves st = legalMoves st
-      fun apply st mv = makeMove st mv
-      fun terminal (st : state) =
+    (* a finished game counts with its final sweep *)
+    fun eval (st : state) =
+      let val (s, n) = if terminal st then finalScore st
+                       else (get st S_STORE, get st N_STORE)
+      in  if toMove st = South then s - n else n - s end
+
+    fun search depth alpha beta st =
+      if depth <= 0 orelse terminal st then (eval st, NONE)
+      else
         let
-          fun allEmpty lo hi =
-            List.all (fn i => Array.sub (#board st, i) = 0)
-                     (List.tabulate (hi - lo + 1, fn i => i + lo))
-        in allEmpty 0 5 orelse allEmpty 7 12 end
-      fun eval (st : state) =
-        get st S_STORE - get st N_STORE
-    end
-    structure S = GameTreeSearch(MG)
+          fun score a m =
+            let val st' = makeMove st m
+            in  if toMove st' = toMove st
+                then #1 (search (depth - 1) a beta st')
+                else ~ (#1 (search (depth - 1) (~beta) (~a) st'))
+            end
+          fun loop [] _ best = best
+            | loop (m :: ms) a (best, bm) =
+                let val s = score a m
+                    val best' = if s > best orelse not (isSome bm)
+                                then (s, SOME m) else (best, bm)
+                in  if s >= beta then best'
+                    else loop ms (Int.max (a, s)) best'
+                end
+        in
+          loop (legalMoves st) alpha (alpha, NONE)
+        end
   in
     fun bestMove depth (st : state) =
       if terminal st then NONE
-      else S.bestMove depth st
+      else
+        (* no store difference can reach the total number of stones plus one *)
+        let val inf = Array.foldl (op +) 1 (#board st)
+        in  #2 (search (Int.max (1, depth)) (~inf) inf st) end
   end
 
 end

@@ -53,6 +53,66 @@ struct
       val () = check "terminal" (Mancala.terminal sf)
       val (ss, ns) = Mancala.finalScore sf
       val () = checkInt "total stones = 48" (48, ss + ns)
+
+      fun play s ms = List.foldl (fn (m, st) => Mancala.makeMove st m) s ms
+
+      val () = section "bestMove: scores are relative to the player to move"
+      fun best d s = case Mancala.bestMove d s of NONE => ~1 | SOME m => m
+      val () = checkInt "South banks a stone at depth 1" (2, best 1 s4)
+      val () = checkInt "North's best reply at depth 2" (9, best 2 (play s4 [0]))
+      (* oracle: South maximises and North minimises the store difference *)
+      fun minimax d s =
+        if Mancala.terminal s
+        then let val (a, b) = Mancala.finalScore s in (a - b, ~1) end
+        else if d = 0
+        then (Mancala.storeOf s Mancala.South - Mancala.storeOf s Mancala.North, ~1)
+        else
+          let
+            fun better (a, b) =
+              if Mancala.toMove s = Mancala.South then a > b else a < b
+            fun value m = (#1 (minimax (d - 1) (Mancala.makeMove s m)), m)
+            fun pick (x, y) = if better (#1 x, #1 y) then x else y
+            val ms = Mancala.legalMoves s
+          in List.foldl pick (value (hd ms)) (List.map value (tl ms)) end
+      val positions = [[], [2], [0], [5], [0,7], [0,7,1,2], [0,7,1,2,7,3,7]]
+      val () = List.app (fn d =>
+        check ("agrees with plain minimax at depth " ^ Int.toString d)
+          (List.all (fn ms => let val s = play s4 ms
+                              in best d s = #2 (minimax d s) end) positions))
+        [1, 2, 3, 4, 5]
+
+      val () = section "bestMove counts the final sweep"
+      val s1p = Mancala.startPos 1
+      (* searched to the end: 2 would lose by 6, 3 loses by only 4 *)
+      val () = checkInt "South, late game" (3, best 30 (play s1p [0,7,4,12,11,5,10]))
+      (* 11 would leave South 8 ahead, 12 leaves it 6 ahead *)
+      val () = checkInt "North, late game" (12, best 30 (play s1p [0,7,5,4,8,3,10,2]))
+
+      val () = section "illegal moves"
+      fun illegal s pit =
+        (ignore (Mancala.makeMove s pit); false)
+        handle Mancala.IllegalMove p => p = pit | _ => false
+      val () = check "own store" (illegal s1 6)
+      val () = check "opponent's pit" (illegal s4 7)
+      val () = check "opponent's store" (illegal s4 13)
+      val () = check "index 14" (illegal s4 14)
+      val () = check "index -1" (illegal s4 ~1)
+
+      val () = section "finished game"
+      val over = play s4 [0,7,1,2,7,3,7,4,7,5]
+      val () = check "terminal with stones left" (Mancala.terminal over)
+      val () = checkIntList "no legal moves" ([], Mancala.legalMoves over)
+      val () = check "makeMove refused" (illegal over 7)
+      val () = check "bestMove NONE" (Mancala.bestMove 3 over = NONE)
+
+      val () = section "startPos"
+      val () = check "negative count raises Domain"
+        ((ignore (Mancala.startPos ~1); false) handle Domain => true)
+      val () = check "zero stones is already over"
+        (Mancala.terminal (Mancala.startPos 0))
+
+      val () = section "empty pit"
+      val () = check "just-emptied pit" (illegal s1 2)
     in
       Harness.run ()
     end
